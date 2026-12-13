@@ -1,7 +1,8 @@
 # Results viewer
 
-A single-page reader for eval results. Step through items, switch variants, and
-read the rendered model response with its scores.
+A single-page reader for eval results. Compare two responses side by side, step
+through items, switch variants, and read the rendered model response with its
+scores.
 
 ![Viewer](docs/images/viewer.png)
 
@@ -15,6 +16,37 @@ python -m http.server 8000
 ```
 
 Then open <http://localhost:8000/viewer/index.html>.
+
+## Comparing two responses
+
+The viewer opens in **two-pane mode**: the left pane on baseline, the right pane
+on the first non-baseline variant. That is the comparison the eval is about —
+what a compressed variant kept, and what it lost.
+
+Each pane has its own item, variant, and run. Nothing is shared, so the panes
+can show different items when you need to.
+
+### Focus
+
+Click a pane to focus it. The focused pane is outlined and marked `focused`.
+
+The **Previous** and **Next** buttons inside a pane move that pane only. The
+common workflow is: leave the left pane on baseline, focus the right pane, and
+shuffle the right pane through variants.
+
+Focus defaults to the right pane on load, so the first click of Next does what
+you expect.
+
+### Single-pane mode
+
+The **Compare two** button in the toolbar toggles between two panes and one.
+Collapsing keeps the pane you were focused on.
+
+### Runs
+
+When the selected variant has more than one run for that item, the pane shows a
+run selector. It defaults to the run whose retention is closest to the mean, and
+the score header always shows that run's own scores — never an average.
 
 ## Open a different results file
 
@@ -76,17 +108,39 @@ shows the raw `item_id` or `variant_id` and stays fully usable.
 
 ## Behaviour notes
 
-- **Baseline runs.** When a variant has more than one run, a run selector
-  appears. It defaults to the run whose retention is closest to the mean, and
-  the header shows that run's own scores — never an average.
 - **Truncated responses** are marked and their scores are suppressed, because a
   response cut off at the token limit is incomplete rather than concise.
-- **Linkable views.** Item, variant, baseline toggle, and run are encoded in the
-  URL fragment, so any view can be shared and browser back/forward works.
+- **Linkable views.** Both panes are encoded in the URL fragment, so any
+  comparison can be shared and browser back/forward works.
+- **Responsive layout.** Panes sit side by side above 1100px and stack below it.
+  The layout is pure CSS, so resizing never loses a pane's selection.
 - **Markdown rendering.** Responses are parsed in the browser. Raw HTML in a
   response is escaped, and the result is sanitized, so model-authored markup is
   displayed as text and never executed. Literal placeholders such as `<token>`
   remain visible.
+
+## URL fragment
+
+Each visible pane is one `pane=` entry, so the number of entries also encodes
+the mode:
+
+```
+#pane=0:item=explain-vector-db,variant=baseline,run=1&pane=1:item=howto-venv,variant=bluf
+```
+
+One entry means single-pane mode; two means comparison.
+
+### Legacy links
+
+Links written before comparison existed use the flat form:
+
+```
+#item=howto-venv&variant=telegraphic&baseline=1&run=1
+```
+
+These still open, restored into a single pane. `baseline=1` is translated to
+`variant=baseline`, because baseline is now an ordinary variant rather than a
+separate toggle. Writing always emits the per-pane form.
 
 ## Vendored libraries
 

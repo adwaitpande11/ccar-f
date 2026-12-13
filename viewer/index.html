@@ -34,26 +34,67 @@
     color: var(--fg);
     font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 20px 80px; }
+  .wrap { max-width: 1800px; margin: 0 auto; padding: 20px 20px 80px; }
 
-  header.top {
-    display: flex; align-items: baseline; gap: 12px;
+  .toolbar {
+    display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 16px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--line);
+  }
+  .toolbar .title { font-weight: 600; font-size: 15px; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar button {
+    font: inherit; font-size: 13px; cursor: pointer;
+    background: transparent; color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px;
+  }
+  .toolbar button[aria-pressed="true"] {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .toolbar .hint { font-size: 12px; color: var(--muted); }
+
+  .panes { display: grid; grid-template-columns: 1fr; gap: 28px; }
+  @media (min-width: 1100px) {
+    .panes[data-pane-count="2"] { grid-template-columns: 1fr 1fr; }
+  }
+
+  .pane {
+    min-width: 0;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    padding: 14px;
+    margin: -14px;
+  }
+  .pane.focused {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 4%, transparent);
+  }
+  .pane.focused .pane-badge { display: inline-block; }
+  .pane-badge {
+    display: none;
+    font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--accent); border: 1px solid var(--accent);
+    border-radius: 999px; padding: 0 7px; margin-left: 8px;
+  }
+
+  .pane-head {
+    display: flex; align-items: baseline; gap: 10px;
     flex-wrap: wrap; margin-bottom: 4px;
   }
-  .pos { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+  .pos { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
   .cat {
-    font-size: 12px; text-transform: uppercase; letter-spacing: .06em;
+    font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
     color: var(--muted); border: 1px solid var(--line);
     border-radius: 999px; padding: 1px 8px;
   }
-  h1.prompt { font-size: 20px; line-height: 1.4; margin: 8px 0 20px; font-weight: 600; }
+  h1.prompt { font-size: 17px; line-height: 1.4; margin: 6px 0 14px; font-weight: 600; }
 
-  .variants { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .variants { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
   .variants button {
-    font: inherit; font-size: 13px; cursor: pointer;
+    font: inherit; font-size: 12px; cursor: pointer;
     background: transparent; color: var(--fg);
     border: 1px solid var(--line); border-radius: 6px;
-    padding: 5px 10px;
+    padding: 4px 8px;
   }
   .variants button:hover { border-color: var(--accent); }
   .variants button[aria-pressed="true"] {
@@ -61,69 +102,66 @@
   }
 
   .scores {
-    display: flex; flex-wrap: wrap; gap: 20px;
-    padding: 12px 14px; margin-bottom: 18px;
+    display: flex; flex-wrap: wrap; gap: 16px;
+    padding: 10px 12px; margin-bottom: 12px;
     background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
   }
   .score { display: flex; flex-direction: column; gap: 1px; }
-  .score .k { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
-  .score .v { font-size: 17px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .score .k { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .score .v { font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 600; }
   .score .v.na { color: var(--muted); font-weight: 400; }
   .trunc {
-    align-self: center; font-size: 12px; color: var(--warn);
-    border: 1px solid var(--warn); border-radius: 999px; padding: 2px 9px;
+    align-self: center; font-size: 11px; color: var(--warn);
+    border: 1px solid var(--warn); border-radius: 999px; padding: 2px 8px;
   }
 
-  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
   .controls button, .controls select {
-    font: inherit; font-size: 13px; cursor: pointer;
+    font: inherit; font-size: 12px; cursor: pointer;
     background: transparent; color: var(--fg);
-    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px;
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px;
   }
   .controls button:disabled { opacity: .4; cursor: default; }
-  .controls label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
-  .spacer { flex: 1; }
+  .controls label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .controls .spacer { flex: 1; }
 
-  .reason { font-size: 13px; color: var(--muted); margin: -8px 0 18px; font-style: italic; }
+  .reason { font-size: 12px; color: var(--muted); margin: -6px 0 14px; font-style: italic; }
 
-  article.response {
-    border-top: 1px solid var(--line); padding-top: 20px;
-  }
+  article.response { border-top: 1px solid var(--line); padding-top: 16px; }
   article.response h1, article.response h2, article.response h3,
   article.response h4, article.response h5, article.response h6 {
-    line-height: 1.3; margin: 1.4em 0 .5em;
+    line-height: 1.3; margin: 1.3em 0 .45em;
   }
-  article.response h1 { font-size: 22px; }
-  article.response h2 { font-size: 19px; }
-  article.response h3 { font-size: 17px; }
-  article.response p { margin: .7em 0; }
-  article.response ul, article.response ol { margin: .7em 0; padding-left: 1.6em; }
-  article.response li { margin: .25em 0; }
+  article.response h1 { font-size: 20px; }
+  article.response h2 { font-size: 18px; }
+  article.response h3 { font-size: 16px; }
+  article.response p { margin: .65em 0; }
+  article.response ul, article.response ol { margin: .65em 0; padding-left: 1.5em; }
+  article.response li { margin: .22em 0; }
   article.response code {
     background: var(--code-bg); border-radius: 4px;
-    padding: .15em .35em; font-size: .9em;
+    padding: .15em .35em; font-size: .88em;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
   article.response pre {
     background: var(--code-bg); border: 1px solid var(--line);
-    border-radius: 8px; padding: 14px; overflow-x: auto;
+    border-radius: 8px; padding: 12px; overflow-x: auto;
   }
-  article.response pre code { background: none; padding: 0; font-size: .88em; }
+  article.response pre code { background: none; padding: 0; font-size: .85em; }
   article.response table { border-collapse: collapse; margin: 1em 0; width: 100%; }
   article.response th, article.response td {
-    border: 1px solid var(--line); padding: 6px 10px; text-align: left;
+    border: 1px solid var(--line); padding: 5px 9px; text-align: left;
   }
   article.response th { background: var(--panel); }
   article.response blockquote {
-    margin: 1em 0; padding-left: 14px; border-left: 3px solid var(--line); color: var(--muted);
+    margin: 1em 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted);
   }
-  article.response hr { border: 0; border-top: 1px solid var(--line); margin: 1.6em 0; }
+  article.response hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
 
   .error {
     border: 1px solid #dc2626; border-radius: 8px; padding: 16px;
     color: #dc2626; background: rgba(220, 38, 38, .06);
   }
-  .error code { font-family: ui-monospace, monospace; }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -132,31 +170,14 @@
   <div id="error" class="error hidden" role="alert"></div>
 
   <div id="app" class="hidden">
-    <header class="top">
-      <span class="pos" id="pos"></span>
-      <span class="cat" id="cat"></span>
-    </header>
-    <h1 class="prompt" id="prompt"></h1>
-
-    <div class="variants" id="variants" role="group" aria-label="Variant"></div>
-
-    <div class="scores" id="scores"></div>
-    <div class="reason" id="reason"></div>
-
-    <div class="controls">
-      <button id="prev" type="button">&larr; Previous item</button>
-      <button id="next" type="button">Next item &rarr;</button>
+    <div class="toolbar">
+      <span class="title">Eval results</span>
       <span class="spacer"></span>
-      <label id="baseline-label">
-        <input type="checkbox" id="baseline"> Show baseline
-      </label>
-      <label id="run-label" class="hidden">
-        Run
-        <select id="run"></select>
-      </label>
+      <span class="hint" id="focus-hint"></span>
+      <button id="mode" type="button" aria-pressed="true">Compare two</button>
     </div>
 
-    <article class="response" id="response"></article>
+    <div class="panes" id="panes" data-pane-count="2"></div>
   </div>
 </div>
 
@@ -166,45 +187,35 @@
 (function () {
   "use strict";
 
-  // ---- configuration -----------------------------------------------------
-  // Override with ?results=...&meta=... to open a different results file.
   var params = new URLSearchParams(location.search);
   var RESULTS_URL = params.get("results") || "../results/raw.jsonl";
   var META_URL = params.get("meta") || "../results/meta.json";
 
   var REQUIRED_FIELDS = ["item_id", "variant_id", "run", "text"];
 
-  // ---- state -------------------------------------------------------------
+  // Each pane owns its own item, variant, and run. Nothing about a pane's
+  // selection lives in a global, so two panes cannot interfere.
   var state = {
     rows: [],
     meta: { items: {}, variants: {} },
-    items: [],          // ordered item ids
-    variants: [],       // ordered variant ids
-    itemIndex: 0,
-    variantId: null,
-    showBaseline: false,
-    baselineRun: null
+    items: [],
+    variants: [],
+    panes: [
+      { itemIndex: 0, variantId: null, run: null, renderedKey: null },
+      { itemIndex: 0, variantId: null, run: null, renderedKey: null }
+    ],
+    focusedPane: 1,
+    paneCount: 2
   };
 
   var el = {
     error: document.getElementById("error"),
     app: document.getElementById("app"),
-    pos: document.getElementById("pos"),
-    cat: document.getElementById("cat"),
-    prompt: document.getElementById("prompt"),
-    variants: document.getElementById("variants"),
-    scores: document.getElementById("scores"),
-    reason: document.getElementById("reason"),
-    prev: document.getElementById("prev"),
-    next: document.getElementById("next"),
-    baseline: document.getElementById("baseline"),
-    baselineLabel: document.getElementById("baseline-label"),
-    run: document.getElementById("run"),
-    runLabel: document.getElementById("run-label"),
-    response: document.getElementById("response")
+    panes: document.getElementById("panes"),
+    mode: document.getElementById("mode"),
+    focusHint: document.getElementById("focus-hint")
   };
 
-  // ---- helpers -----------------------------------------------------------
   function fail(message) {
     el.error.textContent = message;
     el.error.classList.remove("hidden");
@@ -221,8 +232,8 @@
     return entry && entry.label ? entry.label : id;
   }
 
-  function currentItemId() {
-    return state.items[state.itemIndex];
+  function paneItemId(pane) {
+    return state.items[pane.itemIndex];
   }
 
   function rowsFor(itemId, variantId) {
@@ -257,20 +268,13 @@
     return best === null ? rows[0].run : best;
   }
 
-  function selectedRow() {
-    var itemId = currentItemId();
-    if (state.showBaseline) {
-      var baseRows = rowsFor(itemId, "baseline");
-      if (!baseRows.length) return null;
-      var run = state.baselineRun;
-      if (run === null) return baseRows[0];
-      return baseRows.filter(function (r) { return r.run === run; })[0] || baseRows[0];
-    }
-    var rows = rowsFor(itemId, state.variantId);
-    return rows.length ? rows[0] : null;
+  function selectedRow(pane) {
+    var rows = rowsFor(paneItemId(pane), pane.variantId);
+    if (!rows.length) return null;
+    if (pane.run === null) return rows[0];
+    return rows.filter(function (r) { return r.run === pane.run; })[0] || rows[0];
   }
 
-  // ---- rendering ---------------------------------------------------------
   // marked escapes code spans and fences itself, but passes raw HTML through
   // untouched. Escaping the whole input first would double-escape code, so we
   // override only the raw-HTML renderer. That keeps literal placeholders such
@@ -318,132 +322,287 @@
     return span;
   }
 
-  function renderScores(row) {
-    el.scores.textContent = "";
+  function buildPane(index) {
+    var section = document.createElement("section");
+    section.className = "pane";
+    section.dataset.pane = String(index);
+    section.tabIndex = 0;
+    section.setAttribute("role", "group");
+    section.setAttribute("aria-label", "Pane " + (index + 1));
+
+    section.innerHTML =
+      '<div class="pane-head">' +
+        '<span class="pos"></span>' +
+        '<span class="cat"></span>' +
+        '<span class="pane-badge">focused</span>' +
+      '</div>' +
+      '<h1 class="prompt"></h1>' +
+      '<div class="variants" role="group" aria-label="Variant"></div>' +
+      '<div class="scores"></div>' +
+      '<div class="reason"></div>' +
+      '<div class="controls">' +
+        '<button type="button" class="prev">&larr; Previous</button>' +
+        '<button type="button" class="next">Next &rarr;</button>' +
+        '<span class="spacer"></span>' +
+        '<label class="run-label hidden">Run <select class="run"></select></label>' +
+      '</div>' +
+      '<article class="response"></article>';
+
+    section.addEventListener("mousedown", function () { focusPane(index); });
+    section.addEventListener("focusin", function () { focusPane(index); });
+
+    section.querySelector(".prev").addEventListener("click", function () {
+      focusPane(index);
+      movePane(index, -1);
+    });
+    section.querySelector(".next").addEventListener("click", function () {
+      focusPane(index);
+      movePane(index, 1);
+    });
+    section.querySelector(".run").addEventListener("change", function (event) {
+      focusPane(index);
+      state.panes[index].run = Number(event.target.value);
+      syncUrl(true);
+      renderPane(index);
+    });
+
+    return section;
+  }
+
+  function paneEl(index) {
+    return el.panes.querySelector('[data-pane="' + index + '"]');
+  }
+
+  function focusPane(index) {
+    if (state.focusedPane === index) return;
+    state.focusedPane = index;
+    updateFocus();
+  }
+
+  function updateFocus() {
+    state.panes.forEach(function (_, i) {
+      var node = paneEl(i);
+      if (!node) return;
+      node.classList.toggle("focused", i === state.focusedPane);
+    });
+    el.focusHint.textContent = state.paneCount > 1
+      ? "Previous/Next move the focused pane"
+      : "";
+  }
+
+  function movePane(index, delta) {
+    var pane = state.panes[index];
+    var next = pane.itemIndex + delta;
+    if (next < 0 || next >= state.items.length) return;
+    pane.itemIndex = next;
+    // A run belongs to an item, so it cannot carry over.
+    pane.run = null;
+    syncUrl(true);
+    renderPane(index);
+  }
+
+  function renderVariants(index, node, pane) {
+    var container = node.querySelector(".variants");
+    container.textContent = "";
+    state.variants.forEach(function (id) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = variantLabel(id);
+      button.setAttribute("aria-pressed", String(id === pane.variantId));
+      button.addEventListener("click", function () {
+        focusPane(index);
+        pane.variantId = id;
+        pane.run = null;
+        syncUrl(true);
+        renderPane(index);
+      });
+      container.appendChild(button);
+    });
+  }
+
+  function renderRunSelector(node, pane) {
+    var label = node.querySelector(".run-label");
+    var select = node.querySelector(".run");
+    var runs = runsFor(paneItemId(pane), pane.variantId);
+
+    if (runs.length <= 1) {
+      label.classList.add("hidden");
+      return;
+    }
+
+    label.classList.remove("hidden");
+    select.textContent = "";
+    runs.forEach(function (run) {
+      var option = document.createElement("option");
+      option.value = String(run);
+      option.textContent = "run " + run;
+      if (run === pane.run) option.selected = true;
+      select.appendChild(option);
+    });
+  }
+
+  function renderScores(node, row) {
+    var scores = node.querySelector(".scores");
+    var reason = node.querySelector(".reason");
+    scores.textContent = "";
+
     if (!row) {
-      el.scores.appendChild(scoreCell("Response", null));
-      el.reason.textContent = "";
+      scores.appendChild(scoreCell("Response", null));
+      reason.textContent = "";
       return;
     }
 
     var truncated = row.truncated === true;
-    el.scores.appendChild(scoreCell("Density", truncated ? null : fmtNum(row.density, 2) + "x"));
-    el.scores.appendChild(scoreCell("Retention", truncated ? null : fmtPct(row.retention)));
-    el.scores.appendChild(scoreCell("Readability", truncated ? null : fmtNum(row.readability, 2)));
+    scores.appendChild(scoreCell("Density", truncated ? null : fmtNum(row.density, 2) + "x"));
+    scores.appendChild(scoreCell("Retention", truncated ? null : fmtPct(row.retention)));
+    scores.appendChild(scoreCell("Readability", truncated ? null : fmtNum(row.readability, 2)));
 
     if (truncated) {
       var badge = document.createElement("span");
       badge.className = "trunc";
       badge.textContent = "truncated — scores not comparable";
-      el.scores.appendChild(badge);
+      scores.appendChild(badge);
     }
 
-    el.reason.textContent = truncated ? "" : (row.readability_reason || "");
+    reason.textContent = truncated ? "" : (row.readability_reason || "");
   }
 
-  function renderVariants() {
-    el.variants.textContent = "";
-    state.variants.forEach(function (id) {
-      var button = document.createElement("button");
-      button.type = "button";
-      button.textContent = variantLabel(id);
-      button.setAttribute("aria-pressed", String(id === state.variantId));
-      button.addEventListener("click", function () {
-        state.variantId = id;
-        state.showBaseline = false;
-        el.baseline.checked = false;
-        syncUrl();
-        render();
-      });
-      el.variants.appendChild(button);
-    });
-  }
+  function renderPane(index) {
+    var node = paneEl(index);
+    if (!node) return;
 
-  function renderRunSelector() {
-    var itemId = currentItemId();
-    var baseRows = rowsFor(itemId, "baseline");
-    var runs = runsFor(itemId, "baseline");
+    var pane = state.panes[index];
+    var itemId = paneItemId(pane);
+    var row = selectedRow(pane);
 
-    if (!state.showBaseline || runs.length <= 1) {
-      el.runLabel.classList.add("hidden");
-      return;
-    }
-
-    el.runLabel.classList.remove("hidden");
-    el.run.textContent = "";
-    runs.forEach(function (run) {
-      var option = document.createElement("option");
-      option.value = String(run);
-      option.textContent = "run " + run;
-      if (run === state.baselineRun) option.selected = true;
-      el.run.appendChild(option);
-    });
-  }
-
-  function render() {
-    var itemId = currentItemId();
-    var row = selectedRow();
-
-    el.pos.textContent = (state.itemIndex + 1) + " / " + state.items.length;
+    node.querySelector(".pos").textContent =
+      (pane.itemIndex + 1) + " / " + state.items.length;
     var category = (state.meta.items[itemId] || {}).category;
-    el.cat.textContent = category || "";
-    el.cat.classList.toggle("hidden", !category);
-    el.prompt.textContent = itemLabel(itemId);
+    var catNode = node.querySelector(".cat");
+    catNode.textContent = category || "";
+    catNode.classList.toggle("hidden", !category);
+    node.querySelector(".prompt").textContent = itemLabel(itemId);
 
-    el.prev.disabled = state.itemIndex === 0;
-    el.next.disabled = state.itemIndex === state.items.length - 1;
+    node.querySelector(".prev").disabled = pane.itemIndex === 0;
+    node.querySelector(".next").disabled = pane.itemIndex === state.items.length - 1;
 
-    renderVariants();
-    renderRunSelector();
-    renderScores(row);
+    renderVariants(index, node, pane);
+    renderRunSelector(node, pane);
+    renderScores(node, row);
 
-    if (row) {
-      el.response.innerHTML = renderMarkdown(row.text);
-    } else {
-      el.response.textContent = "No response recorded for this selection.";
+    // Re-parse Markdown only when the displayed response actually changed.
+    var key = row ? [row.item_id, row.variant_id, row.run].join("|") : "none";
+    if (pane.renderedKey !== key) {
+      var article = node.querySelector(".response");
+      if (row) {
+        article.innerHTML = renderMarkdown(row.text);
+      } else {
+        article.textContent = "No response recorded for this selection.";
+      }
+      pane.renderedKey = key;
     }
   }
 
-  // ---- URL state ---------------------------------------------------------
-  function syncUrl() {
-    var parts = [];
-    parts.push("item=" + encodeURIComponent(currentItemId()));
-    if (state.variantId) parts.push("variant=" + encodeURIComponent(state.variantId));
-    if (state.showBaseline) parts.push("baseline=1");
-    if (state.baselineRun !== null) parts.push("run=" + state.baselineRun);
-    history.replaceState(null, "", "#" + parts.join("&"));
+  function renderAll() {
+    el.panes.dataset.paneCount = String(state.paneCount);
+    el.panes.textContent = "";
+
+    var visible = state.paneCount === 1 ? [state.focusedPane] : [0, 1];
+    visible.forEach(function (index) {
+      el.panes.appendChild(buildPane(index));
+    });
+
+    visible.forEach(function (index) {
+      state.panes[index].renderedKey = null;
+      renderPane(index);
+    });
+
+    updateFocus();
+  }
+
+  // Per-pane form: #pane=0:item=...,variant=...,run=1&pane=1:item=...
+  // One entry per visible pane, so the entry count also encodes the mode.
+  function syncUrl(push) {
+    var visible = state.paneCount === 1 ? [state.focusedPane] : [0, 1];
+    var parts = visible.map(function (index) {
+      var pane = state.panes[index];
+      var fields = ["item=" + encodeURIComponent(paneItemId(pane))];
+      if (pane.variantId) fields.push("variant=" + encodeURIComponent(pane.variantId));
+      if (pane.run !== null) fields.push("run=" + pane.run);
+      return "pane=" + index + ":" + fields.join(",");
+    });
+    var url = "#" + parts.join("&");
+    // User actions push so back/forward can restore pane state; the initial
+    // sync replaces so loading does not add a spurious history entry.
+    if (push) history.pushState(null, "", url);
+    else history.replaceState(null, "", url);
+  }
+
+  function parsePaneValue(value) {
+    var colon = value.indexOf(":");
+    if (colon === -1) return null;
+    var index = Number(value.slice(0, colon));
+    if (isNaN(index)) return null;
+
+    var fields = {};
+    value.slice(colon + 1).split(",").forEach(function (pair) {
+      var eq = pair.indexOf("=");
+      if (eq === -1) return;
+      fields[pair.slice(0, eq)] = decodeURIComponent(pair.slice(eq + 1));
+    });
+    return { index: index, fields: fields };
+  }
+
+  function applyPaneFields(pane, fields) {
+    if (fields.item && state.items.indexOf(fields.item) !== -1) {
+      pane.itemIndex = state.items.indexOf(fields.item);
+    }
+    if (fields.variant && state.variants.indexOf(fields.variant) !== -1) {
+      pane.variantId = fields.variant;
+    }
+    if (fields.run !== undefined && fields.run !== "") {
+      pane.run = Number(fields.run);
+    }
   }
 
   function readUrl() {
     var hash = location.hash.replace(/^#/, "");
-    if (!hash) return;
+    if (!hash) return false;
+
     var parsed = new URLSearchParams(hash);
+    var paneValues = parsed.getAll("pane");
 
-    // Reset first: a hash that omits a key must clear it, otherwise navigating
-    // from a baseline view to a variant view leaves the toggle stuck on.
-    state.showBaseline = false;
-    state.baselineRun = null;
-    el.baseline.checked = false;
+    if (paneValues.length) {
+      var entries = paneValues.map(parsePaneValue).filter(Boolean);
+      if (!entries.length) return false;
 
-    var item = parsed.get("item");
-    if (item && state.items.indexOf(item) !== -1) {
-      state.itemIndex = state.items.indexOf(item);
+      state.paneCount = entries.length >= 2 ? 2 : 1;
+      entries.forEach(function (entry) {
+        if (entry.index < 0 || entry.index > 1) return;
+        applyPaneFields(state.panes[entry.index], entry.fields);
+      });
+      state.focusedPane = state.paneCount === 1 ? entries[0].index : 1;
+      return true;
     }
-    var variant = parsed.get("variant");
-    if (variant && state.variants.indexOf(variant) !== -1) {
-      state.variantId = variant;
+
+    // Legacy single-pane form: item/variant/baseline/run.
+    if (parsed.get("item") || parsed.get("variant") || parsed.get("baseline")) {
+      var legacy = {
+        item: parsed.get("item"),
+        variant: parsed.get("variant"),
+        run: parsed.get("run")
+      };
+      // `baseline=1` predates baseline being a variant.
+      if (parsed.get("baseline") === "1") legacy.variant = "baseline";
+      applyPaneFields(state.panes[0], legacy);
+      state.paneCount = 1;
+      state.focusedPane = 0;
+      return true;
     }
-    if (parsed.get("baseline") === "1") {
-      state.showBaseline = true;
-      el.baseline.checked = true;
-    }
-    var run = parsed.get("run");
-    if (run !== null && run !== "") {
-      state.baselineRun = Number(run);
-    }
+
+    return false;
   }
 
-  // ---- loading -----------------------------------------------------------
   function validateRows(rows) {
     if (!Array.isArray(rows)) {
       throw new Error("Results file must contain an array of records.");
@@ -496,6 +655,11 @@
       .catch(function () { return { items: {}, variants: {} }; });
   }
 
+  function defaultVariant() {
+    return state.variants.filter(function (v) { return v !== "baseline"; })[0]
+      || state.variants[0];
+  }
+
   function boot() {
     Promise.all([fetchText(RESULTS_URL), loadMeta()])
       .then(function (results) {
@@ -507,65 +671,67 @@
         state.items = uniqueInOrder(rows.map(function (r) { return r.item_id; }));
         state.variants = uniqueInOrder(rows.map(function (r) { return r.variant_id; }));
 
-        state.variantId = state.variants.filter(function (v) { return v !== "baseline"; })[0]
-          || state.variants[0];
+        // Defaults: left pane on baseline, right pane on the first real
+        // variant. That is the comparison the reader usually wants.
+        state.panes[0].variantId = "baseline";
+        state.panes[1].variantId = defaultVariant();
 
-        var baseRows = rowsFor(state.items[0], "baseline");
-        state.baselineRun = baseRows.length ? representativeRun(baseRows) : null;
+        var restored = readUrl();
 
-        readUrl();
-        if (state.showBaseline && state.baselineRun === null) {
-          var currentBase = rowsFor(currentItemId(), "baseline");
-          state.baselineRun = currentBase.length ? representativeRun(currentBase) : null;
+        state.panes.forEach(function (pane) {
+          if (!pane.variantId) pane.variantId = defaultVariant();
+          if (pane.run === null) {
+            var runs = rowsFor(paneItemId(pane), pane.variantId);
+            if (runs.length > 1) pane.run = representativeRun(runs);
+          }
+        });
+
+        if (!restored) {
+          state.paneCount = 2;
+          state.focusedPane = 1;
         }
 
+        el.mode.setAttribute("aria-pressed", String(state.paneCount === 2));
+        el.mode.textContent = state.paneCount === 2 ? "Compare two" : "Single pane";
+
         el.app.classList.remove("hidden");
-        render();
+        renderAll();
+        syncUrl();
       })
       .catch(function (err) {
         fail(err.message);
       });
   }
 
-  // ---- events ------------------------------------------------------------
-  el.prev.addEventListener("click", function () {
-    if (state.itemIndex > 0) {
-      state.itemIndex -= 1;
-      state.baselineRun = null;
-      syncUrl();
-      render();
+  el.mode.addEventListener("click", function () {
+    if (state.paneCount === 2) {
+      // Collapse to the pane the reader was looking at.
+      if (state.focusedPane === 1) {
+        state.panes[0] = state.panes[1];
+        state.panes[0].renderedKey = null;
+      }
+      state.paneCount = 1;
+      state.focusedPane = 0;
+    } else {
+      state.paneCount = 2;
+      state.focusedPane = 1;
+      if (!state.panes[1].variantId) state.panes[1].variantId = defaultVariant();
     }
+    el.mode.setAttribute("aria-pressed", String(state.paneCount === 2));
+    el.mode.textContent = state.paneCount === 2 ? "Compare two" : "Single pane";
+    syncUrl(true);
+    renderAll();
   });
 
-  el.next.addEventListener("click", function () {
-    if (state.itemIndex < state.items.length - 1) {
-      state.itemIndex += 1;
-      state.baselineRun = null;
-      syncUrl();
-      render();
-    }
-  });
+  function restoreFromUrl() {
+    if (!readUrl()) return;
+    el.mode.setAttribute("aria-pressed", String(state.paneCount === 2));
+    el.mode.textContent = state.paneCount === 2 ? "Compare two" : "Single pane";
+    renderAll();
+  }
 
-  el.baseline.addEventListener("change", function () {
-    state.showBaseline = el.baseline.checked;
-    if (state.showBaseline) {
-      var baseRows = rowsFor(currentItemId(), "baseline");
-      state.baselineRun = baseRows.length ? representativeRun(baseRows) : null;
-    }
-    syncUrl();
-    render();
-  });
-
-  el.run.addEventListener("change", function () {
-    state.baselineRun = Number(el.run.value);
-    syncUrl();
-    render();
-  });
-
-  window.addEventListener("hashchange", function () {
-    readUrl();
-    render();
-  });
+  window.addEventListener("popstate", restoreFromUrl);
+  window.addEventListener("hashchange", restoreFromUrl);
 
   boot();
 })();
