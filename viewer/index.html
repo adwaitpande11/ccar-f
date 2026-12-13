@@ -53,41 +53,69 @@
   }
   .toolbar .hint { font-size: 12px; color: var(--muted); }
 
-  .panes { display: grid; grid-template-columns: 1fr; gap: 28px; }
+  /* Seven rows: head, variants, system prompt, scores, reason, controls,
+     response. Each pane spans them with subgrid so the response row starts at
+     the same offset in both panes, whatever the header heights are. */
+  .panes {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto auto auto auto 1fr;
+    gap: 0 28px;
+  }
   @media (min-width: 1100px) {
     .panes[data-pane-count="2"] { grid-template-columns: 1fr 1fr; }
   }
 
   .pane {
     min-width: 0;
-    border: 1px solid transparent;
-    border-radius: 10px;
-    padding: 14px;
-    margin: -14px;
+    display: grid;
+    grid-row: span 7;
+    grid-template-rows: subgrid;
+    row-gap: 0;
   }
-  .pane.focused {
-    border-color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 4%, transparent);
-  }
-  .pane.focused .pane-badge { display: inline-block; }
-  .pane-badge {
-    display: none;
-    font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
-    color: var(--accent); border: 1px solid var(--accent);
-    border-radius: 999px; padding: 0 7px; margin-left: 8px;
+  /* Stacked: each pane is its own row, so subgrid alignment does not apply. */
+  @media (max-width: 1099px) {
+    .pane { grid-row: auto; grid-template-rows: none; display: block; }
   }
 
   .pane-head {
     display: flex; align-items: baseline; gap: 10px;
     flex-wrap: wrap; margin-bottom: 4px;
   }
+  .pane-name { font-weight: 600; font-size: 13px; }
   .pos { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
   .cat {
     font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
     color: var(--muted); border: 1px solid var(--line);
     border-radius: 999px; padding: 1px 8px;
   }
-  h1.prompt { font-size: 17px; line-height: 1.4; margin: 6px 0 14px; font-weight: 600; }
+  h1.prompt { font-size: 18px; line-height: 1.4; margin: 0 0 18px; font-weight: 600; }
+
+  .system-prompt {
+    margin-bottom: 12px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    background: var(--panel);
+    padding: 8px 10px;
+  }
+  .system-prompt .sp-label {
+    display: block;
+    font-size: 10px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin-bottom: 3px;
+  }
+  .system-prompt .sp-text {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap;
+    max-height: 5.5em;
+    overflow-y: auto;
+  }
+  .system-prompt .sp-text.empty,
+  .system-prompt .sp-text.unavailable {
+    font-family: inherit; font-style: italic; color: var(--muted);
+  }
 
   .variants { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
   .variants button {
@@ -172,10 +200,14 @@
   <div id="app" class="hidden">
     <div class="toolbar">
       <span class="title">Eval results</span>
+      <span class="pos" id="pos"></span>
       <span class="spacer"></span>
-      <span class="hint" id="focus-hint"></span>
+      <button id="prev" type="button">&larr; Previous</button>
+      <button id="next" type="button">Next &rarr;</button>
       <button id="mode" type="button" aria-pressed="true">Compare two</button>
     </div>
+
+    <h1 class="prompt" id="prompt"></h1>
 
     <div class="panes" id="panes" data-pane-count="2"></div>
   </div>
@@ -193,18 +225,18 @@
 
   var REQUIRED_FIELDS = ["item_id", "variant_id", "run", "text"];
 
-  // Each pane owns its own item, variant, and run. Nothing about a pane's
-  // selection lives in a global, so two panes cannot interfere.
+  // The item is shared: comparing one item's answer against another item's
+  // answer has no interpretation. Panes differ only in variant and run.
   var state = {
     rows: [],
     meta: { items: {}, variants: {} },
     items: [],
     variants: [],
+    itemIndex: 0,
     panes: [
-      { itemIndex: 0, variantId: null, run: null, renderedKey: null },
-      { itemIndex: 0, variantId: null, run: null, renderedKey: null }
+      { variantId: null, run: null, renderedKey: null },
+      { variantId: null, run: null, renderedKey: null }
     ],
-    focusedPane: 1,
     paneCount: 2
   };
 
@@ -213,7 +245,10 @@
     app: document.getElementById("app"),
     panes: document.getElementById("panes"),
     mode: document.getElementById("mode"),
-    focusHint: document.getElementById("focus-hint")
+    prev: document.getElementById("prev"),
+    next: document.getElementById("next"),
+    pos: document.getElementById("pos"),
+    prompt: document.getElementById("prompt")
   };
 
   function fail(message) {
@@ -232,8 +267,8 @@
     return entry && entry.label ? entry.label : id;
   }
 
-  function paneItemId(pane) {
-    return state.items[pane.itemIndex];
+  function currentItemId() {
+    return state.items[state.itemIndex];
   }
 
   function rowsFor(itemId, variantId) {
@@ -269,7 +304,7 @@
   }
 
   function selectedRow(pane) {
-    var rows = rowsFor(paneItemId(pane), pane.variantId);
+    var rows = rowsFor(currentItemId(), pane.variantId);
     if (!rows.length) return null;
     if (pane.run === null) return rows[0];
     return rows.filter(function (r) { return r.run === pane.run; })[0] || rows[0];
@@ -332,35 +367,20 @@
 
     section.innerHTML =
       '<div class="pane-head">' +
-        '<span class="pos"></span>' +
+        '<span class="pane-name"></span>' +
         '<span class="cat"></span>' +
-        '<span class="pane-badge">focused</span>' +
       '</div>' +
-      '<h1 class="prompt"></h1>' +
       '<div class="variants" role="group" aria-label="Variant"></div>' +
+      '<div class="system-prompt"></div>' +
       '<div class="scores"></div>' +
       '<div class="reason"></div>' +
       '<div class="controls">' +
-        '<button type="button" class="prev">&larr; Previous</button>' +
-        '<button type="button" class="next">Next &rarr;</button>' +
         '<span class="spacer"></span>' +
         '<label class="run-label hidden">Run <select class="run"></select></label>' +
       '</div>' +
       '<article class="response"></article>';
 
-    section.addEventListener("mousedown", function () { focusPane(index); });
-    section.addEventListener("focusin", function () { focusPane(index); });
-
-    section.querySelector(".prev").addEventListener("click", function () {
-      focusPane(index);
-      movePane(index, -1);
-    });
-    section.querySelector(".next").addEventListener("click", function () {
-      focusPane(index);
-      movePane(index, 1);
-    });
     section.querySelector(".run").addEventListener("change", function (event) {
-      focusPane(index);
       state.panes[index].run = Number(event.target.value);
       syncUrl(true);
       renderPane(index);
@@ -373,32 +393,14 @@
     return el.panes.querySelector('[data-pane="' + index + '"]');
   }
 
-  function focusPane(index) {
-    if (state.focusedPane === index) return;
-    state.focusedPane = index;
-    updateFocus();
-  }
-
-  function updateFocus() {
-    state.panes.forEach(function (_, i) {
-      var node = paneEl(i);
-      if (!node) return;
-      node.classList.toggle("focused", i === state.focusedPane);
-    });
-    el.focusHint.textContent = state.paneCount > 1
-      ? "Previous/Next move the focused pane"
-      : "";
-  }
-
-  function movePane(index, delta) {
-    var pane = state.panes[index];
-    var next = pane.itemIndex + delta;
+  function moveItem(delta) {
+    var next = state.itemIndex + delta;
     if (next < 0 || next >= state.items.length) return;
-    pane.itemIndex = next;
+    state.itemIndex = next;
     // A run belongs to an item, so it cannot carry over.
-    pane.run = null;
+    state.panes.forEach(function (pane) { pane.run = null; });
     syncUrl(true);
-    renderPane(index);
+    renderAll();
   }
 
   function renderVariants(index, node, pane) {
@@ -410,7 +412,6 @@
       button.textContent = variantLabel(id);
       button.setAttribute("aria-pressed", String(id === pane.variantId));
       button.addEventListener("click", function () {
-        focusPane(index);
         pane.variantId = id;
         pane.run = null;
         syncUrl(true);
@@ -420,10 +421,38 @@
     });
   }
 
+  function renderSystemPrompt(node, pane) {
+    var block = node.querySelector(".system-prompt");
+    block.textContent = "";
+
+    var label = document.createElement("span");
+    label.className = "sp-label";
+    label.textContent = "System prompt";
+    block.appendChild(label);
+
+    var text = document.createElement("span");
+    var entry = state.meta.variants[pane.variantId];
+
+    if (!entry || typeof entry.system !== "string") {
+      text.className = "sp-text unavailable";
+      text.textContent = "System prompt unavailable (metadata not loaded).";
+    } else if (entry.system.trim() === "") {
+      // Baseline is the model's unmodified behaviour; an empty box would look
+      // like a bug, so say what the emptiness means.
+      text.className = "sp-text empty";
+      text.textContent = "No system prompt — model default.";
+    } else {
+      text.className = "sp-text";
+      text.textContent = entry.system;
+    }
+
+    block.appendChild(text);
+  }
+
   function renderRunSelector(node, pane) {
     var label = node.querySelector(".run-label");
     var select = node.querySelector(".run");
-    var runs = runsFor(paneItemId(pane), pane.variantId);
+    var runs = runsFor(currentItemId(), pane.variantId);
 
     if (runs.length <= 1) {
       label.classList.add("hidden");
@@ -472,21 +501,17 @@
     if (!node) return;
 
     var pane = state.panes[index];
-    var itemId = paneItemId(pane);
+    var itemId = currentItemId();
     var row = selectedRow(pane);
 
-    node.querySelector(".pos").textContent =
-      (pane.itemIndex + 1) + " / " + state.items.length;
+    node.querySelector(".pane-name").textContent = variantLabel(pane.variantId);
     var category = (state.meta.items[itemId] || {}).category;
     var catNode = node.querySelector(".cat");
     catNode.textContent = category || "";
     catNode.classList.toggle("hidden", !category);
-    node.querySelector(".prompt").textContent = itemLabel(itemId);
-
-    node.querySelector(".prev").disabled = pane.itemIndex === 0;
-    node.querySelector(".next").disabled = pane.itemIndex === state.items.length - 1;
 
     renderVariants(index, node, pane);
+    renderSystemPrompt(node, pane);
     renderRunSelector(node, pane);
     renderScores(node, row);
 
@@ -507,7 +532,7 @@
     el.panes.dataset.paneCount = String(state.paneCount);
     el.panes.textContent = "";
 
-    var visible = state.paneCount === 1 ? [state.focusedPane] : [0, 1];
+    var visible = visiblePanes();
     visible.forEach(function (index) {
       el.panes.appendChild(buildPane(index));
     });
@@ -517,19 +542,32 @@
       renderPane(index);
     });
 
-    updateFocus();
+    renderItemHeader();
   }
 
-  // Per-pane form: #pane=0:item=...,variant=...,run=1&pane=1:item=...
-  // One entry per visible pane, so the entry count also encodes the mode.
+  function visiblePanes() {
+    return state.paneCount === 1 ? [0] : [0, 1];
+  }
+
+  function renderItemHeader() {
+    var itemId = currentItemId();
+    el.pos.textContent = (state.itemIndex + 1) + " / " + state.items.length;
+    el.prompt.textContent = itemLabel(itemId);
+    el.prev.disabled = state.itemIndex === 0;
+    el.next.disabled = state.itemIndex === state.items.length - 1;
+  }
+
+  // The item is shared, so it is written once at the top level. Each visible
+  // pane contributes one entry carrying only its variant and run; the entry
+  // count also encodes the mode.
   function syncUrl(push) {
-    var visible = state.paneCount === 1 ? [state.focusedPane] : [0, 1];
-    var parts = visible.map(function (index) {
+    var parts = ["item=" + encodeURIComponent(currentItemId())];
+    visiblePanes().forEach(function (index) {
       var pane = state.panes[index];
-      var fields = ["item=" + encodeURIComponent(paneItemId(pane))];
+      var fields = [];
       if (pane.variantId) fields.push("variant=" + encodeURIComponent(pane.variantId));
       if (pane.run !== null) fields.push("run=" + pane.run);
-      return "pane=" + index + ":" + fields.join(",");
+      parts.push("pane=" + index + ":" + fields.join(","));
     });
     var url = "#" + parts.join("&");
     // User actions push so back/forward can restore pane state; the initial
@@ -554,9 +592,6 @@
   }
 
   function applyPaneFields(pane, fields) {
-    if (fields.item && state.items.indexOf(fields.item) !== -1) {
-      pane.itemIndex = state.items.indexOf(fields.item);
-    }
     if (fields.variant && state.variants.indexOf(fields.variant) !== -1) {
       pane.variantId = fields.variant;
     }
@@ -572,23 +607,41 @@
     var parsed = new URLSearchParams(hash);
     var paneValues = parsed.getAll("pane");
 
+    // The top-level item is authoritative. A per-pane item from an older link
+    // is ignored, so the panes can never diverge.
+    var topItem = parsed.get("item");
+    if (topItem && state.items.indexOf(topItem) !== -1) {
+      state.itemIndex = state.items.indexOf(topItem);
+    }
+
     if (paneValues.length) {
       var entries = paneValues.map(parsePaneValue).filter(Boolean);
       if (!entries.length) return false;
 
       state.paneCount = entries.length >= 2 ? 2 : 1;
+
+      // Older links carried the item inside each pane entry. When no
+      // top-level item was given, the left pane's item wins: it is the pane
+      // the reader was comparing against, and the panes must not diverge.
+      if (!topItem) {
+        var leftEntry = entries.filter(function (e) { return e.index === 0; })[0]
+          || entries[0];
+        if (leftEntry && leftEntry.fields.item
+            && state.items.indexOf(leftEntry.fields.item) !== -1) {
+          state.itemIndex = state.items.indexOf(leftEntry.fields.item);
+        }
+      }
+
       entries.forEach(function (entry) {
         if (entry.index < 0 || entry.index > 1) return;
         applyPaneFields(state.panes[entry.index], entry.fields);
       });
-      state.focusedPane = state.paneCount === 1 ? entries[0].index : 1;
       return true;
     }
 
     // Legacy single-pane form: item/variant/baseline/run.
     if (parsed.get("item") || parsed.get("variant") || parsed.get("baseline")) {
       var legacy = {
-        item: parsed.get("item"),
         variant: parsed.get("variant"),
         run: parsed.get("run")
       };
@@ -596,7 +649,6 @@
       if (parsed.get("baseline") === "1") legacy.variant = "baseline";
       applyPaneFields(state.panes[0], legacy);
       state.paneCount = 1;
-      state.focusedPane = 0;
       return true;
     }
 
@@ -681,15 +733,12 @@
         state.panes.forEach(function (pane) {
           if (!pane.variantId) pane.variantId = defaultVariant();
           if (pane.run === null) {
-            var runs = rowsFor(paneItemId(pane), pane.variantId);
+            var runs = rowsFor(currentItemId(), pane.variantId);
             if (runs.length > 1) pane.run = representativeRun(runs);
           }
         });
 
-        if (!restored) {
-          state.paneCount = 2;
-          state.focusedPane = 1;
-        }
+        if (!restored) state.paneCount = 2;
 
         el.mode.setAttribute("aria-pressed", String(state.paneCount === 2));
         el.mode.textContent = state.paneCount === 2 ? "Compare two" : "Single pane";
@@ -705,16 +754,11 @@
 
   el.mode.addEventListener("click", function () {
     if (state.paneCount === 2) {
-      // Collapse to the pane the reader was looking at.
-      if (state.focusedPane === 1) {
-        state.panes[0] = state.panes[1];
-        state.panes[0].renderedKey = null;
-      }
+      // Collapsing keeps the left pane, which is the one the reader was
+      // comparing against.
       state.paneCount = 1;
-      state.focusedPane = 0;
     } else {
       state.paneCount = 2;
-      state.focusedPane = 1;
       if (!state.panes[1].variantId) state.panes[1].variantId = defaultVariant();
     }
     el.mode.setAttribute("aria-pressed", String(state.paneCount === 2));
@@ -729,6 +773,9 @@
     el.mode.textContent = state.paneCount === 2 ? "Compare two" : "Single pane";
     renderAll();
   }
+
+  el.prev.addEventListener("click", function () { moveItem(-1); });
+  el.next.addEventListener("click", function () { moveItem(1); });
 
   window.addEventListener("popstate", restoreFromUrl);
   window.addEventListener("hashchange", restoreFromUrl);

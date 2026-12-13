@@ -24,8 +24,22 @@ def test_meta_variant_shape():
     meta = build_meta()
 
     for entry in meta["variants"].values():
-        assert set(entry) == {"label"}
+        assert set(entry) == {"label", "system"}
         assert entry["label"].strip()
+        assert isinstance(entry["system"], str)
+
+
+def test_meta_system_matches_yaml():
+    meta = build_meta()
+
+    for variant in load_variants():
+        assert meta["variants"][variant.id]["system"] == variant.system
+
+
+def test_meta_baseline_system_is_empty():
+    meta = build_meta()
+
+    assert meta["variants"]["baseline"]["system"] == ""
 
 
 def test_meta_prompts_match_yaml():

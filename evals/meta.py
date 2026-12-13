@@ -29,7 +29,10 @@ def build_meta() -> dict:
             item.id: {"prompt": item.prompt, "category": item.category}
             for item in items
         },
-        "variants": {variant.id: {"label": variant.label} for variant in variants},
+        "variants": {
+            variant.id: {"label": variant.label, "system": variant.system}
+            for variant in variants
+        },
     }
 
 

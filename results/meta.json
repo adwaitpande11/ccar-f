@@ -43,25 +43,32 @@
   },
   "variants": {
     "baseline": {
-      "label": "Baseline (no instruction)"
+      "label": "Baseline (no instruction)",
+      "system": ""
     },
     "naive-concise": {
-      "label": "Naive concise"
+      "label": "Naive concise",
+      "system": "Be concise."
     },
     "concise-complete": {
-      "label": "Concise but complete"
+      "label": "Concise but complete",
+      "system": "Be concise, but include every fact and every step needed to act on the answer. Do not drop information to save words."
     },
     "telegraphic": {
-      "label": "Telegraphic (Sanskrit-style)"
+      "label": "Telegraphic (Sanskrit-style)",
+      "system": "Maximise information per token. Drop articles, copulas, and filler. Pack modifiers into compound noun phrases. Prefer noun stacks over clauses. No pleasantries, no restatement of the question. Every token must carry content."
     },
     "structured": {
-      "label": "Structured"
+      "label": "Structured",
+      "system": "Answer using short bullet points or numbered steps. No introductory or concluding prose. One idea per line."
     },
     "bluf": {
-      "label": "BLUF (answer first)"
+      "label": "BLUF (answer first)",
+      "system": "Lead with the answer in the first sentence. Then give only the minimum supporting detail required to justify or apply it. No preamble."
     },
     "hybrid": {
-      "label": "Hybrid (BLUF + structured + completeness)"
+      "label": "Hybrid (BLUF + structured + completeness)",
+      "system": "Lead with the answer in one sentence. Then give the supporting detail as short bullets or numbered steps. Include every fact and step needed to act on the answer. No preamble, no closing summary."
     }
   }
 }

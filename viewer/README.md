@@ -23,24 +23,41 @@ The viewer opens in **two-pane mode**: the left pane on baseline, the right pane
 on the first non-baseline variant. That is the comparison the eval is about —
 what a compressed variant kept, and what it lost.
 
-Each pane has its own item, variant, and run. Nothing is shared, so the panes
-can show different items when you need to.
+### One item, two variants
 
-### Focus
+Both panes always show the **same item**. Comparing one item's answer against
+another item's answer has no interpretation, so the viewer does not allow it.
+The item is chosen once, in the toolbar, and both panes follow it.
 
-Click a pane to focus it. The focused pane is outlined and marked `focused`.
+Each pane chooses its own **variant** and **run**. That is the only thing that
+differs between them.
 
-The **Previous** and **Next** buttons inside a pane move that pane only. The
-common workflow is: leave the left pane on baseline, focus the right pane, and
-shuffle the right pane through variants.
+### System prompt
 
-Focus defaults to the right pane on load, so the first click of Next does what
-you expect.
+Each pane shows the system prompt that produced its response, above the scores.
+This is the instruction the variant actually sent, so the difference in output
+is explained rather than asserted.
+
+Baseline has no system prompt. Rather than showing an empty box, the pane says
+**"No system prompt — model default."** — which is what baseline means.
+
+Long prompts scroll inside their own block, so they never push the response off
+screen.
+
+### Aligned responses
+
+When the panes are side by side, the response text starts at the same vertical
+position in both, even when the header above it differs in height (for example a
+readability reason that wraps to two lines in one pane and one in the other).
+That makes the two answers readable line by line.
+
+The alignment is CSS subgrid. When the panes stack on a narrow screen, each
+response follows its own header and no cross-pane alignment applies.
 
 ### Single-pane mode
 
 The **Compare two** button in the toolbar toggles between two panes and one.
-Collapsing keeps the pane you were focused on.
+Collapsing keeps the left pane.
 
 ### Runs
 
@@ -121,26 +138,29 @@ shows the raw `item_id` or `variant_id` and stays fully usable.
 
 ## URL fragment
 
-Each visible pane is one `pane=` entry, so the number of entries also encodes
-the mode:
+The item is shared, so it is written once at the top level. Each visible pane
+contributes one entry carrying only its variant and run, and the number of
+entries encodes the mode:
 
 ```
-#pane=0:item=explain-vector-db,variant=baseline,run=1&pane=1:item=howto-venv,variant=bluf
+#item=explain-vector-db&pane=0:variant=baseline,run=1&pane=1:variant=telegraphic
 ```
 
 One entry means single-pane mode; two means comparison.
 
 ### Legacy links
 
-Links written before comparison existed use the flat form:
+Two older forms still open:
 
 ```
 #item=howto-venv&variant=telegraphic&baseline=1&run=1
+#pane=0:item=explain-vector-db,variant=baseline&pane=1:item=code-review-bugs,variant=bluf
 ```
 
-These still open, restored into a single pane. `baseline=1` is translated to
-`variant=baseline`, because baseline is now an ordinary variant rather than a
-separate toggle. Writing always emits the per-pane form.
+The first is the original single-pane form; `baseline=1` is translated to
+`variant=baseline`. The second is the form from when panes could show different
+items: the **left pane's item wins**, both panes open on it, and the URL is
+rewritten to the shared form. Writing always emits the current form.
 
 ## Vendored libraries
 
