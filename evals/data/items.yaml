@@ -1,0 +1,66 @@
+# Fixed eval items. The user text is byte-identical across every variant;
+# only the system prompt changes. Do not edit after results are committed --
+# that would invalidate the comparison.
+
+items:
+  - id: explain-vector-db
+    category: explanation
+    prompt: >-
+      Explain what a vector database is and when to use one over a relational
+      database.
+
+  - id: explain-process-thread
+    category: explanation
+    prompt: >-
+      Explain the difference between a process and a thread.
+
+  - id: explain-http-stateless
+    category: explanation
+    prompt: >-
+      Explain why HTTP is stateless and how sessions work around that.
+
+  - id: howto-venv
+    category: procedure
+    prompt: >-
+      How do I set up a Python virtual environment and install dependencies
+      from a requirements.txt file?
+
+  - id: howto-debug-500
+    category: procedure
+    prompt: >-
+      Walk me through debugging a 500 error in a FastAPI endpoint.
+
+  - id: howto-rotate-key
+    category: procedure
+    prompt: >-
+      How do I rotate an API key in production without downtime?
+
+  - id: code-retry-backoff
+    category: code
+    prompt: >-
+      Write a Python function that retries an operation with exponential
+      backoff and jitter.
+
+  - id: code-review-bugs
+    category: code
+    prompt: >-
+      Review this code for bugs:
+
+      def append_item(item, bucket=[]):
+          bucket.append(item)
+          return bucket
+
+      for i in range(3):
+          print(append_item(i))
+
+  - id: analysis-postgres-dynamo
+    category: analysis
+    prompt: >-
+      For a five-person SaaS startup, should we use Postgres or DynamoDB?
+      Recommend one and justify it.
+
+  - id: analysis-caching
+    category: analysis
+    prompt: >-
+      For a read-heavy public API, should we cache in-process, in Redis, or at
+      a CDN? Recommend one and justify it.

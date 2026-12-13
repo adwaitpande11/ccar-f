@@ -1,0 +1,74 @@
+{
+  "items": {
+    "explain-vector-db": {
+      "prompt": "Explain what a vector database is and when to use one over a relational database.",
+      "category": "explanation"
+    },
+    "explain-process-thread": {
+      "prompt": "Explain the difference between a process and a thread.",
+      "category": "explanation"
+    },
+    "explain-http-stateless": {
+      "prompt": "Explain why HTTP is stateless and how sessions work around that.",
+      "category": "explanation"
+    },
+    "howto-venv": {
+      "prompt": "How do I set up a Python virtual environment and install dependencies from a requirements.txt file?",
+      "category": "procedure"
+    },
+    "howto-debug-500": {
+      "prompt": "Walk me through debugging a 500 error in a FastAPI endpoint.",
+      "category": "procedure"
+    },
+    "howto-rotate-key": {
+      "prompt": "How do I rotate an API key in production without downtime?",
+      "category": "procedure"
+    },
+    "code-retry-backoff": {
+      "prompt": "Write a Python function that retries an operation with exponential backoff and jitter.",
+      "category": "code"
+    },
+    "code-review-bugs": {
+      "prompt": "Review this code for bugs:\ndef append_item(item, bucket=[]):\n    bucket.append(item)\n    return bucket\n\nfor i in range(3):\n    print(append_item(i))",
+      "category": "code"
+    },
+    "analysis-postgres-dynamo": {
+      "prompt": "For a five-person SaaS startup, should we use Postgres or DynamoDB? Recommend one and justify it.",
+      "category": "analysis"
+    },
+    "analysis-caching": {
+      "prompt": "For a read-heavy public API, should we cache in-process, in Redis, or at a CDN? Recommend one and justify it.",
+      "category": "analysis"
+    }
+  },
+  "variants": {
+    "baseline": {
+      "label": "Baseline (no instruction)",
+      "system": ""
+    },
+    "naive-concise": {
+      "label": "Naive concise",
+      "system": "Be concise."
+    },
+    "concise-complete": {
+      "label": "Concise but complete",
+      "system": "Be concise, but include every fact and every step needed to act on the answer. Do not drop information to save words."
+    },
+    "telegraphic": {
+      "label": "Telegraphic (Sanskrit-style)",
+      "system": "Maximise information per token. Drop articles, copulas, and filler. Pack modifiers into compound noun phrases. Prefer noun stacks over clauses. No pleasantries, no restatement of the question. Every token must carry content."
+    },
+    "structured": {
+      "label": "Structured",
+      "system": "Answer using short bullet points or numbered steps. No introductory or concluding prose. One idea per line."
+    },
+    "bluf": {
+      "label": "BLUF (answer first)",
+      "system": "Lead with the answer in the first sentence. Then give only the minimum supporting detail required to justify or apply it. No preamble."
+    },
+    "hybrid": {
+      "label": "Hybrid (BLUF + structured + completeness)",
+      "system": "Lead with the answer in one sentence. Then give the supporting detail as short bullets or numbered steps. Include every fact and step needed to act on the answer. No preamble, no closing summary."
+    }
+  }
+}

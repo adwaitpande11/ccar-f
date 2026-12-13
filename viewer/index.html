@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eval results viewer</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1a1a1a;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --accent: #2563eb;
+    --warn: #b45309;
+    --code-bg: #f6f8fa;
+    --panel: #fafafa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115;
+      --fg: #e6e6e6;
+      --muted: #9ca3af;
+      --line: #262b33;
+      --accent: #60a5fa;
+      --warn: #fbbf24;
+      --code-bg: #161b22;
+      --panel: #14181f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1800px; margin: 0 auto; padding: 20px 20px 80px; }
+
+  .toolbar {
+    display: flex; align-items: center; gap: 12px;
+    flex-wrap: wrap; margin-bottom: 16px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--line);
+  }
+  .toolbar .title { font-weight: 600; font-size: 15px; }
+  .toolbar .spacer { flex: 1; }
+  .toolbar button {
+    font: inherit; font-size: 13px; cursor: pointer;
+    background: transparent; color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px;
+  }
+  .toolbar button[aria-pressed="true"] {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+  .toolbar .hint { font-size: 12px; color: var(--muted); }
+
+  /* Seven rows: head, variants, system prompt, scores, reason, controls,
+     response. Each pane spans them with subgrid so the response row starts at
+     the same offset in both panes, whatever the header heights are. */
+  .panes {
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto auto auto auto 1fr;
+    gap: 0 28px;
+  }
+  @media (min-width: 1100px) {
+    .panes[data-pane-count="2"] { grid-template-columns: 1fr 1fr; }
+  }
+
+  .pane {
+    min-width: 0;
+    display: grid;
+    grid-row: span 7;
+    grid-template-rows: subgrid;
+    row-gap: 0;
+  }
+  /* Stacked: each pane is its own row, so subgrid alignment does not apply. */
+  @media (max-width: 1099px) {
+    .pane { grid-row: auto; grid-template-rows: none; display: block; }
+  }
+
+  .pane-head {
+    display: flex; align-items: baseline; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 4px;
+  }
+  .pane-name { font-weight: 600; font-size: 13px; }
+  .pos { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+  .cat {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); border: 1px solid var(--line);
+    border-radius: 999px; padding: 1px 8px;
+  }
+  h1.prompt { font-size: 18px; line-height: 1.4; margin: 0 0 18px; font-weight: 600; }
+
+  .system-prompt {
+    margin-bottom: 12px;
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    background: var(--panel);
+    padding: 8px 10px;
+  }
+  .system-prompt .sp-label {
+    display: block;
+    font-size: 10px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin-bottom: 3px;
+  }
+  .system-prompt .sp-text {
+    display: block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap;
+    max-height: 5.5em;
+    overflow-y: auto;
+  }
+  .system-prompt .sp-text.empty,
+  .system-prompt .sp-text.unavailable {
+    font-family: inherit; font-style: italic; color: var(--muted);
+  }
+
+  .variants { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+  .variants button {
+    font: inherit; font-size: 12px; cursor: pointer;
+    background: transparent; color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 8px;
+  }
+  .variants button:hover { border-color: var(--accent); }
+  .variants button[aria-pressed="true"] {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+  }
+
+  .scores {
+    display: flex; flex-wrap: wrap; gap: 16px;
+    padding: 10px 12px; margin-bottom: 12px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .score { display: flex; flex-direction: column; gap: 1px; }
+  .score .k { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .score .v { font-size: 16px; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .score .v.na { color: var(--muted); font-weight: 400; }
+  .trunc {
+    align-self: center; font-size: 11px; color: var(--warn);
+    border: 1px solid var(--warn); border-radius: 999px; padding: 2px 8px;
+  }
+
+  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .controls button, .controls select {
+    font: inherit; font-size: 12px; cursor: pointer;
+    background: transparent; color: var(--fg);
+    border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px;
+  }
+  .controls button:disabled { opacity: .4; cursor: default; }
+  .controls label { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 5px; }
+  .controls .spacer { flex: 1; }
+
+  .reason { font-size: 12px; color: var(--muted); margin: -6px 0 14px; font-style: italic; }
+
+  article.response { border-top: 1px solid var(--line); padding-top: 16px; }
+  article.response h1, article.response h2, article.response h3,
+  article.response h4, article.response h5, article.response h6 {
+    line-height: 1.3; margin: 1.3em 0 .45em;
+  }
+  article.response h1 { font-size: 20px; }
+  article.response h2 { font-size: 18px; }
+  article.response h3 { font-size: 16px; }
+  article.response p { margin: .65em 0; }
+  article.response ul, article.response ol { margin: .65em 0; padding-left: 1.5em; }
+  article.response li { margin: .22em 0; }
+  article.response code {
+    background: var(--code-bg); border-radius: 4px;
+    padding: .15em .35em; font-size: .88em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  article.response pre {
+    background: var(--code-bg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 12px; overflow-x: auto;
+  }
+  article.response pre code { background: none; padding: 0; font-size: .85em; }
+  article.response table { border-collapse: collapse; margin: 1em 0; width: 100%; }
+  article.response th, article.response td {
+    border: 1px solid var(--line); padding: 5px 9px; text-align: left;
+  }
+  article.response th { background: var(--panel); }
+  article.response blockquote {
+    margin: 1em 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted);
+  }
+  article.response hr { border: 0; border-top: 1px solid var(--line); margin: 1.5em 0; }
+
+  .error {
+    border: 1px solid #dc2626; border-radius: 8px; padding: 16px;
+    color: #dc2626; background: rgba(220, 38, 38, .06);
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="error" class="error hidden" role="alert"></div>
+
+  <div id="app" class="hidden">
+    <div class="toolbar">
+      <span class="title">Eval results</span>
+      <span class="pos" id="pos"></span>
+      <span class="spacer"></span>
+      <button id="prev" type="button">&larr; Previous</button>
+      <button id="next" type="button">Next &rarr;</button>
+      <button id="mode" type="button" aria-pressed="true">Compare two</button>
+    </div>
+
+    <h1 class="prompt" id="prompt"></h1>
+
+    <div class="panes" id="panes" data-pane-count="2"></div>
+  </div>
+</div>
+
+<script src="vendor/marked.umd.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var params = new URLSearchParams(location.search);
+  var RESULTS_URL = params.get("results") || "../results/raw.jsonl";
+  var META_URL = params.get("meta") || "../results/meta.json";
+
+  var REQUIRED_FIELDS = ["item_id", "variant_id", "run", "text"];
+
+  // The item is shared: comparing one item's answer against another item's
+  // answer has no interpretation. Panes differ only in variant and run.
+  var state = {
+    rows: [],
+    meta: { items: {}, variants: {} },
+    items: [],
+    variants: [],
+    itemIndex: 0,
+    panes: [
+      { variantId: null, run: null, renderedKey: null },
+      { variantId: null, run: null, renderedKey: null }
+    ],
+    paneCount: 2
+  };
+
+  var el = {
+    error: document.getElementById("error"),
+    app: document.getElementById("app"),
+    panes: document.getElementById("panes"),
+    mode: document.getElementById("mode"),
+    prev: document.getElementById("prev"),
+    next: document.getElementById("next"),
+    pos: document.getElementById("pos"),
+    prompt: document.getElementById("prompt")
+  };
+
+  function fail(message) {
+    el.error.textContent = message;
+    el.error.classList.remove("hidden");
+    el.app.classList.add("hidden");
+  }
+
+  function itemLabel(id) {
+    var entry = state.meta.items[id];
+    return entry && entry.prompt ? entry.prompt : id;
+  }
+
+  function variantLabel(id) {
+    var entry = state.meta.variants[id];
+    return entry && entry.label ? entry.label : id;
+  }
+
+  function currentItemId() {
+    return state.items[state.itemIndex];
+  }
+
+  function rowsFor(itemId, variantId) {
+    return state.rows.filter(function (r) {
+      return r.item_id === itemId && r.variant_id === variantId;
+    });
+  }
+
+  function runsFor(itemId, variantId) {
+    return rowsFor(itemId, variantId)
+      .map(function (r) { return r.run; })
+      .sort(function (a, b) { return a - b; });
+  }
+
+  function meanRetention(rows) {
+    var scored = rows.filter(function (r) { return typeof r.retention === "number"; });
+    if (!scored.length) return null;
+    return scored.reduce(function (s, r) { return s + r.retention; }, 0) / scored.length;
+  }
+
+  // Default to the run whose retention is closest to the mean, so the default
+  // view is representative without showing a fabricated average.
+  function representativeRun(rows) {
+    var mean = meanRetention(rows);
+    if (mean === null) return rows.length ? rows[0].run : null;
+    var best = null, bestDelta = Infinity;
+    rows.forEach(function (r) {
+      if (typeof r.retention !== "number") return;
+      var delta = Math.abs(r.retention - mean);
+      if (delta < bestDelta) { bestDelta = delta; best = r.run; }
+    });
+    return best === null ? rows[0].run : best;
+  }
+
+  function selectedRow(pane) {
+    var rows = rowsFor(currentItemId(), pane.variantId);
+    if (!rows.length) return null;
+    if (pane.run === null) return rows[0];
+    return rows.filter(function (r) { return r.run === pane.run; })[0] || rows[0];
+  }
+
+  // marked escapes code spans and fences itself, but passes raw HTML through
+  // untouched. Escaping the whole input first would double-escape code, so we
+  // override only the raw-HTML renderer. That keeps literal placeholders such
+  // as <token> visible while neutralising model-authored markup. DOMPurify is
+  // the second layer, in case a construct slips past the renderer.
+  function escapeHtml(text) {
+    return text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  var renderer = new window.marked.Renderer();
+  renderer.html = function (token) {
+    var raw = typeof token === "string" ? token : (token && token.text) || "";
+    return escapeHtml(raw);
+  };
+
+  var MARKED_OPTIONS = { gfm: true, breaks: false, renderer: renderer };
+
+  function renderMarkdown(text) {
+    var html = window.marked.parse(text, MARKED_OPTIONS);
+    return window.DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+  }
+
+  function fmtPct(value) {
+    return typeof value === "number" ? Math.round(value * 100) + "%" : null;
+  }
+
+  function fmtNum(value, digits) {
+    return typeof value === "number" ? value.toFixed(digits) : null;
+  }
+
+  function scoreCell(label, value) {
+    var span = document.createElement("div");
+    span.className = "score";
+    var k = document.createElement("span");
+    k.className = "k";
+    k.textContent = label;
+    var v = document.createElement("span");
+    v.className = "v" + (value === null ? " na" : "");
+    v.textContent = value === null ? "n/a" : value;
+    span.appendChild(k);
+    span.appendChild(v);
+    return span;
+  }
+
+  function buildPane(index) {
+    var section = document.createElement("section");
+    section.className = "pane";
+    section.dataset.pane = String(index);
+    section.tabIndex = 0;
+    section.setAttribute("role", "group");
+    section.setAttribute("aria-label", "Pane " + (index + 1));
+
+    section.innerHTML =
+      '<div class="pane-head">' +
+        '<span class="pane-name"></span>' +
+        '<span class="cat"></span>' +
+      '</div>' +
+      '<div class="variants" role="group" aria-label="Variant"></div>' +
+      '<div class="system-prompt"></div>' +
+      '<div class="scores"></div>' +
+      '<div class="reason"></div>' +
+      '<div class="controls">' +
+        '<span class="spacer"></span>' +
+        '<label class="run-label hidden">Run <select class="run"></select></label>' +
+      '</div>' +
+      '<article class="response"></article>';
+
+    section.querySelector(".run").addEventListener("change", function (event) {
+      state.panes[index].run = Number(event.target.value);
+      syncUrl(true);
+      renderPane(index);
+    });
+
+    return section;
+  }
+
+  function paneEl(index) {
+    return el.panes.querySelector('[data-pane="' + index + '"]');
+  }
+
+  function moveItem(delta) {
+    var next = state.itemIndex + delta;
+    if (next < 0 || next >= state.items.length) return;
+    state.itemIndex = next;
+    // A run belongs to an item, so it cannot carry over.
+    state.panes.forEach(function (pane) { pane.run = null; });
+    syncUrl(true);
+    renderAll();
+  }
+
+  function renderVariants(index, node, pane) {
+    var container = node.querySelector(".variants");
+    container.textContent = "";
+    state.variants.forEach(function (id) {
+      var button = document.createElement("button");
+      button.type = "button";
+      button.textContent = variantLabel(id);
+      button.setAttribute("aria-pressed", String(id === pane.variantId));
+      button.addEventListener("click", function () {
+        pane.variantId = id;
+        pane.run = null;
+        syncUrl(true);
+        renderPane(index);
+      });
+      container.appendChild(button);
+    });
+  }
+
+  function renderSystemPrompt(node, pane) {
+    var block = node.querySelector(".system-prompt");
+    block.textContent = "";
+
+    var label = document.createElement("span");
+    label.className = "sp-label";
+    label.textContent = "System prompt";
+    block.appendChild(label);
+
+    var text = document.createElement("span");
+    var entry = state.meta.variants[pane.variantId];
+
+    if (!entry || typeof entry.system !== "string") {
+      text.className = "sp-text unavailable";
+      text.textContent = "System prompt unavailable (metadata not loaded).";
+    } else if (entry.system.trim() === "") {
+      // Baseline is the model's unmodified behaviour; an empty box would look
+      // like a bug, so say what the emptiness means.
+      text.className = "sp-text empty";
+      text.textContent = "No system prompt — model default.";
+    } else {
+      text.className = "sp-text";
+      text.textContent = entry.system;
+    }
+
+    block.appendChild(text);
+  }
+
+  function renderRunSelector(node, pane) {
+    var label = node.querySelector(".run-label");
+    var select = node.querySelector(".run");
+    var runs = runsFor(currentItemId(), pane.variantId);
+
+    if (runs.length <= 1) {
+      label.classList.add("hidden");
+      return;
+    }
+
+    label.classList.remove("hidden");
+    select.textContent = "";
+    runs.forEach(function (run) {
+      var option = document.createElement("option");
+      option.value = String(run);
+      option.textContent = "run " + run;
+      if (run === pane.run) option.selected = true;
+      select.appendChild(option);
+    });
+  }
+
+  function renderScores(node, row) {
+    var scores = node.querySelector(".scores");
+    var reason = node.querySelector(".reason");
+    scores.textContent = "";
+
+    if (!row) {
+      scores.appendChild(scoreCell("Response", null));
+      reason.textContent = "";
+      return;
+    }
+
+    var truncated = row.truncated === true;
+    scores.appendChild(scoreCell("Density", truncated ? null : fmtNum(row.density, 2) + "x"));
+    scores.appendChild(scoreCell("Retention", truncated ? null : fmtPct(row.retention)));
+    scores.appendChild(scoreCell("Readability", truncated ? null : fmtNum(row.readability, 2)));
+
+    if (truncated) {
+      var badge = document.createElement("span");
+      badge.className = "trunc";
+      badge.textContent = "truncated — scores not comparable";
+      scores.appendChild(badge);
+    }
+
+    reason.textContent = truncated ? "" : (row.readability_reason || "");
+  }
+
+  function renderPane(index) {
+    var node = paneEl(index);
+    if (!node) return;
+
+    var pane = state.panes[index];
+    var itemId = currentItemId();
+    var row = selectedRow(pane);
+
+    node.querySelector(".pane-name").textContent = variantLabel(pane.variantId);
+    var category = (state.meta.items[itemId] || {}).category;
+    var catNode = node.querySelector(".cat");
+    catNode.textContent = category || "";
+    catNode.classList.toggle("hidden", !category);
+
+    renderVariants(index, node, pane);
+    renderSystemPrompt(node, pane);
+    renderRunSelector(node, pane);
+    renderScores(node, row);
+
+    // Re-parse Markdown only when the displayed response actually changed.
+    var key = row ? [row.item_id, row.variant_id, row.run].join("|") : "none";
+    if (pane.renderedKey !== key) {
+      var article = node.querySelector(".response");
+      if (row) {
+        article.innerHTML = renderMarkdown(row.text);
+      } else {
+        article.textContent = "No response recorded for this selection.";
+      }
+      pane.renderedKey = key;
+    }
+  }
+
+  function renderAll() {
+    el.panes.dataset.paneCount = String(state.paneCount);
+    el.panes.textContent = "";
+
+    var visible = visiblePanes();
+    visible.forEach(function (index) {
+      el.panes.appendChild(buildPane(index));
+    });
+
+    visible.forEach(function (index) {
+      state.panes[index].renderedKey = null;
+      renderPane(index);
+    });
+
+    renderItemHeader();
+  }
+
+  function visiblePanes() {
+    return state.paneCount === 1 ? [0] : [0, 1];
+  }
+
+  function renderItemHeader() {
+    var itemId = currentItemId();
+    el.pos.textContent = (state.itemIndex + 1) + " / " + state.items.length;
+    el.prompt.textContent = itemLabel(itemId);
+    el.prev.disabled = state.itemIndex === 0;
+    el.next.disabled = state.itemIndex === state.items.length - 1;
+  }
+
+  // The item is shared, so it is written once at the top level. Each visible
+  // pane contributes one entry carrying only its variant and run; the entry
+  // count also encodes the mode.
+  function syncUrl(push) {
+    var parts = ["item=" + encodeURIComponent(currentItemId())];
+    visiblePanes().forEach(function (index) {
+      var pane = state.panes[index];
+      var fields = [];
+      if (pane.variantId) fields.push("variant=" + encodeURIComponent(pane.variantId));
+      if (pane.run !== null) fields.push("run=" + pane.run);
+      parts.push("pane=" + index + ":" + fields.join(","));
+    });
+    var url = "#" + parts.join("&");
+    // User actions push so back/forward can restore pane state; the initial
+    // sync replaces so loading does not add a spurious history entry.
+    if (push) history.pushState(null, "", url);
+    else history.replaceState(null, "", url);
+  }
+
+  function parsePaneValue(value) {
+    var colon = value.indexOf(":");
+    if (colon === -1) return null;
+    var index = Number(value.slice(0, colon));
+    if (isNaN(index)) return null;
+
+    var fields = {};
+    value.slice(colon + 1).split(",").forEach(function (pair) {
+      var eq = pair.indexOf("=");
+      if (eq === -1) return;
+      fields[pair.slice(0, eq)] = decodeURIComponent(pair.slice(eq + 1));
+    });
+    return { index: index, fields: fields };
+  }
+
+  function applyPaneFields(pane, fields) {
+    if (fields.variant && state.variants.indexOf(fields.variant) !== -1) {
+      pane.variantId = fields.variant;
+    }
+    if (fields.run !== undefined && fields.run !== "") {
+      pane.run = Number(fields.run);
+    }
+  }
+
+  function readUrl() {
+    var hash = location.hash.replace(/^#/, "");
+    if (!hash) return false;
+
+    var parsed = new URLSearchParams(hash);
+    var paneValues = parsed.getAll("pane");
+
+    // The top-level item is authoritative. A per-pane item from an older link
+    // is ignored, so the panes can never diverge.
+    var topItem = parsed.get("item");
+    if (topItem && state.items.indexOf(topItem) !== -1) {
+      state.itemIndex = state.items.indexOf(topItem);
+    }
+
+    if (paneValues.length) {
+      var entries = paneValues.map(parsePaneValue).filter(Boolean);
+      if (!entries.length) return false;
+
+      state.paneCount = entries.length >= 2 ? 2 : 1;
+
+      // Older links carried the item inside each pane entry. When no
+      // top-level item was given, the left pane's item wins: it is the pane
+      // the reader was comparing against, and the panes must not diverge.
+      if (!topItem) {
+        var leftEntry = entries.filter(function (e) { return e.index === 0; })[0]
+          || entries[0];
+        if (leftEntry && leftEntry.fields.item
+            && state.items.indexOf(leftEntry.fields.item) !== -1) {
+          state.itemIndex = state.items.indexOf(leftEntry.fields.item);
+        }
+      }
+
+      entries.forEach(function (entry) {
+        if (entry.index < 0 || entry.index > 1) return;
+        applyPaneFields(state.panes[entry.index], entry.fields);
+      });
+      return true;
+    }
+
+    // Legacy single-pane form: item/variant/baseline/run.
+    if (parsed.get("item") || parsed.get("variant") || parsed.get("baseline")) {
+      var legacy = {
+        variant: parsed.get("variant"),
+        run: parsed.get("run")
+      };
+      // `baseline=1` predates baseline being a variant.
+      if (parsed.get("baseline") === "1") legacy.variant = "baseline";
+      applyPaneFields(state.panes[0], legacy);
+      state.paneCount = 1;
+      return true;
+    }
+
+    return false;
+  }
+
+  function validateRows(rows) {
+    if (!Array.isArray(rows)) {
+      throw new Error("Results file must contain an array of records.");
+    }
+    if (!rows.length) {
+      throw new Error("Results file contains no records.");
+    }
+    rows.forEach(function (row, i) {
+      REQUIRED_FIELDS.forEach(function (field) {
+        if (!(field in row)) {
+          throw new Error("Record " + i + " is missing required field '" + field + "'.");
+        }
+      });
+    });
+  }
+
+  function uniqueInOrder(values) {
+    var seen = Object.create(null);
+    var out = [];
+    values.forEach(function (v) {
+      if (!seen[v]) { seen[v] = true; out.push(v); }
+    });
+    return out;
+  }
+
+  function parseJsonl(text) {
+    return text
+      .split("\n")
+      .filter(function (line) { return line.trim(); })
+      .map(function (line, i) {
+        try {
+          return JSON.parse(line);
+        } catch (e) {
+          throw new Error("Line " + (i + 1) + " is not valid JSON: " + e.message);
+        }
+      });
+  }
+
+  function fetchText(url) {
+    return fetch(url).then(function (res) {
+      if (!res.ok) throw new Error("Could not load " + url + " (HTTP " + res.status + ").");
+      return res.text();
+    });
+  }
+
+  function loadMeta() {
+    // The sidecar is optional: without it the viewer shows raw identifiers.
+    return fetchText(META_URL)
+      .then(function (text) { return JSON.parse(text); })
+      .catch(function () { return { items: {}, variants: {} }; });
+  }
+
+  function defaultVariant() {
+    return state.variants.filter(function (v) { return v !== "baseline"; })[0]
+      || state.variants[0];
+  }
+
+  function boot() {
+    Promise.all([fetchText(RESULTS_URL), loadMeta()])
+      .then(function (results) {
+        var rows = parseJsonl(results[0]);
+        validateRows(rows);
+
+        state.rows = rows;
+        state.meta = results[1] || { items: {}, variants: {} };
+        state.items = uniqueInOrder(rows.map(function (r) { return r.item_id; }));
+        state.variants = uniqueInOrder(rows.map(function (r) { return r.variant_id; }));
+
+        // Defaults: left pane on baseline, right pane on the first real
+        // variant. That is the comparison the reader usually wants.
+        state.panes[0].variantId = "baseline";
+        state.panes[1].variantId = defaultVariant();
+
+        var restored = readUrl();
+
+        state.panes.forEach(function (pane) {
+          if (!pane.variantId) pane.variantId = defaultVariant();
+          if (pane.run === null) {
+            var runs = rowsFor(currentItemId(), pane.variantId);
+            if (runs.length > 1) pane.run = representativeRun(runs);
+          }
+        });
+
+        if (!restored) state.paneCount = 2;
+
+        el.mode.setAttribute("aria-pressed", String(state.paneCount === 2));
+        el.mode.textContent = state.paneCount === 2 ? "Compare two" : "Single pane";
+
+        el.app.classList.remove("hidden");
+        renderAll();
+        syncUrl();
+      })
+      .catch(function (err) {
+        fail(err.message);
+      });
+  }
+
+  el.mode.addEventListener("click", function () {
+    if (state.paneCount === 2) {
+      // Collapsing keeps the left pane, which is the one the reader was
+      // comparing against.
+      state.paneCount = 1;
+    } else {
+      state.paneCount = 2;
+      if (!state.panes[1].variantId) state.panes[1].variantId = defaultVariant();
+    }
+    el.mode.setAttribute("aria-pressed", String(state.paneCount === 2));
+    el.mode.textContent = state.paneCount === 2 ? "Compare two" : "Single pane";
+    syncUrl(true);
+    renderAll();
+  });
+
+  function restoreFromUrl() {
+    if (!readUrl()) return;
+    el.mode.setAttribute("aria-pressed", String(state.paneCount === 2));
+    el.mode.textContent = state.paneCount === 2 ? "Compare two" : "Single pane";
+    renderAll();
+  }
+
+  el.prev.addEventListener("click", function () { moveItem(-1); });
+  el.next.addEventListener("click", function () { moveItem(1); });
+
+  window.addEventListener("popstate", restoreFromUrl);
+  window.addEventListener("hashchange", restoreFromUrl);
+
+  boot();
+})();
+</script>
+</body>
+</html>
