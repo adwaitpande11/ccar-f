@@ -12,6 +12,21 @@ The [`evals/`](evals/) package is the payoff: a prompt-conciseness eval that
 measures whether LLM verbosity can be compressed away without losing
 information. Start with [`evals/README.md`](evals/README.md).
 
+## Read the results
+
+The [`viewer/`](viewer/) is a single-page reader for the eval output: step
+through items, switch variants, and read the rendered response with its scores.
+
+![Results viewer](docs/images/viewer.png)
+
+```bash
+python -m http.server 8000
+# open http://localhost:8000/viewer/index.html
+```
+
+See [`viewer/README.md`](viewer/README.md) for the record schema and how to open
+a different results file.
+
 ## Quick start
 
 ```bash
