@@ -61,8 +61,47 @@ reported as a secondary table.
 
 ## Results
 
-See [`results/summary.md`](results/summary.md). Regenerate the table without
-spending a single API call:
+Full table: [`results/summary.md`](results/summary.md). Haiku, 10 items, 1 run
+per variant (baseline 3 runs), 460 calls, ~$0.44.
+
+| Variant | Density | Retention | Readability |
+|---|---|---|---|
+| BLUF | **0.24** | 26% | 4.80 |
+| Structured | 0.45 | 37% | 4.50 |
+| Telegraphic | 0.47 | 47% | **3.40** |
+| Hybrid | 0.64 | 46% | 4.60 |
+| Naive concise | 0.65 | 43% | 5.00 |
+| Baseline | 1.00 | 72% | 4.77 |
+| Concise but complete | 1.36 | 65% | 4.50 |
+
+**No variant passed both gates.** Every compressed variant lost too much
+information. The headline finding is not "which prompt won" but that **the
+compression is not free**: at 0.24x tokens, BLUF keeps only 26% of the
+baseline's claims.
+
+Three things worth noting:
+
+1. **The Sanskrit hypothesis lost.** Telegraphic is the second-densest variant
+   (0.47x) but scores 3.40/5 on readability — 1.37 below baseline, well past
+   the 0.3 margin. Dense-but-decodable is a real cost, and the readability axis
+   caught it. This is exactly the failure mode the eval was built to detect.
+2. **"Be concise" is not a free lunch.** Naive concise cuts 35% of tokens and
+   loses 29 points of retention. The control behaved as designed.
+3. **"Concise but complete" made things worse.** It is 36% *longer* than
+   baseline. Asking for completeness explicitly caused the model to enumerate
+   more, not compress. A prompt can backfire.
+
+Baseline retention is 72%, not 100%, because each baseline run is scored
+against the union of all three runs — no single sample covers everything. The
+gate is therefore relative, as designed.
+
+### Metric validation
+
+Scoring an answer against claims extracted from *itself* yields 96.6%
+coverage, so the judge is not systematically under-counting. The residual 3.4%
+is the extractor splitting one assertion into two.
+
+Regenerate the table without spending a single API call:
 
 ```bash
 python -m evals.report
@@ -98,14 +137,19 @@ See [`docs/adding-a-provider.md`](docs/adding-a-provider.md).
 ## Limitations
 
 - **Single run per cell** (baseline excepted). No variance reporting, so small
-  differences between variants should not be over-read.
+  differences between variants should not be over-read. Baseline per-run
+  retention ranged 0.51–0.85 on the same item, which is the scale of noise.
 - **Retention measures preservation of the baseline, not correctness.** If the
   baseline is wrong or incomplete, the reference inherits that. This is the
   right reference for a verbosity experiment, not a general factuality metric.
 - **Self-judging.** The judge is the same model family as the subject. Blinding
   and the relative gate mitigate this; they do not eliminate it.
 - **Claim extraction is itself a model call.** It can miss a claim or split one
-  into two. The cap of 15 claims bounds the effect.
+  into two. Self-coverage of 96.6% bounds the effect.
+- **Thinking is disabled for every call.** Adaptive thinking triggers on some
+  prompts and not others, and its tokens are invisible to the reader. Left on,
+  it would make density non-comparable across variants and could consume the
+  whole token budget.
 - **Truncated responses are excluded**, not scored. A response cut off at
   `max_tokens` is incomplete, not concise.
 

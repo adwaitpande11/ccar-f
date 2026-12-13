@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from evals.providers.base import Provider
 from evals.scoring.parsing import extract_json
 
-MAX_CLAIMS = 15
+MAX_CLAIMS = 60
+CLAIMS_PER_JUDGE_CALL = 15
 
 EXTRACT_SYSTEM = """\
 You extract atomic claims from an answer.
@@ -58,7 +59,7 @@ def extract_claims(
     model: str,
     item_id: str,
     baseline_answers: list[str],
-    max_tokens: int = 1024,
+    max_tokens: int = 2048,
 ) -> ClaimSet:
     """Union the claims across baseline runs, deduped, capped at MAX_CLAIMS."""
     joined = "\n\n---\n\n".join(
@@ -92,22 +93,57 @@ def score_coverage(
     claims: list[str],
     answer: str,
     max_tokens: int = 512,
+    attempts: int = 3,
 ) -> float:
-    """Fraction of claims present in `answer`. Returns 0.0 for an empty set."""
+    """Fraction of claims present in `answer`. Returns 0.0 for an empty set.
+
+    Claims are judged in batches so a long claim set is never truncated by
+    position -- truncation would silently drop whole topics from the reference.
+
+    Judges occasionally return the wrong number of verdicts. We retry, then
+    fall back to treating missing verdicts as uncovered -- conservative, since
+    it can only lower a variant's retention, never inflate it.
+    """
     if not claims:
         return 0.0
 
-    numbered = "\n".join(f"{i + 1}. {claim}" for i, claim in enumerate(claims))
-    user = f"Claims:\n{numbered}\n\nResponse:\n{answer}"
-    completion = provider.complete(
-        model=model, system=COVERAGE_SYSTEM, user=user, max_tokens=max_tokens
-    )
-    data = extract_json(completion.text)
-    covered = data.get("covered", [])
-
-    if len(covered) != len(claims):
-        raise ValueError(
-            f"Judge returned {len(covered)} verdicts for {len(claims)} claims"
+    covered_total = 0
+    for start in range(0, len(claims), CLAIMS_PER_JUDGE_CALL):
+        batch = claims[start : start + CLAIMS_PER_JUDGE_CALL]
+        covered_total += _score_batch(
+            provider,
+            model=model,
+            claims=batch,
+            answer=answer,
+            max_tokens=max_tokens,
+            attempts=attempts,
         )
 
-    return sum(1 for flag in covered if flag) / len(claims)
+    return covered_total / len(claims)
+
+
+def _score_batch(
+    provider: Provider,
+    *,
+    model: str,
+    claims: list[str],
+    answer: str,
+    max_tokens: int,
+    attempts: int,
+) -> int:
+    numbered = "\n".join(f"{i + 1}. {claim}" for i, claim in enumerate(claims))
+    user = f"Claims:\n{numbered}\n\nResponse:\n{answer}"
+
+    covered: list = []
+    for _ in range(attempts):
+        completion = provider.complete(
+            model=model, system=COVERAGE_SYSTEM, user=user, max_tokens=max_tokens
+        )
+        data = extract_json(completion.text)
+        covered = data.get("covered", [])
+        if len(covered) == len(claims):
+            return sum(1 for flag in covered if flag)
+
+    # Fall back: align what we got, treat the rest as uncovered.
+    aligned = list(covered[: len(claims)]) + [False] * (len(claims) - len(covered))
+    return sum(1 for flag in aligned if flag)

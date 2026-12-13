@@ -36,6 +36,12 @@ class AnthropicProvider:
             "model": model,
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": user}],
+            # Thinking is adaptive: it triggers on some prompts and not others,
+            # and its tokens are invisible to the reader. Left on, it makes
+            # density non-comparable across variants and can consume the whole
+            # budget, yielding an empty text block. The eval measures visible
+            # output, so thinking is off for every call.
+            "thinking": {"type": "disabled"},
         }
         # An empty system prompt is the baseline: send nothing at all so the
         # model's true default behaviour is measured.
@@ -46,6 +52,11 @@ class AnthropicProvider:
         text = "".join(
             block.text for block in message.content if getattr(block, "type", "") == "text"
         )
+        if not text.strip() and message.stop_reason != "max_tokens":
+            raise RuntimeError(
+                f"Model returned no text (stop_reason={message.stop_reason!r}, "
+                f"blocks={[getattr(b, 'type', '?') for b in message.content]})"
+            )
         return Completion(
             text=text,
             input_tokens=message.usage.input_tokens,

@@ -13,6 +13,8 @@ absolute threshold.
 
 from __future__ import annotations
 
+import re
+
 from evals.providers.base import Provider
 from evals.scoring.parsing import extract_json
 
@@ -42,14 +44,36 @@ def score_readability(
     question: str,
     answer: str,
     max_tokens: int = 256,
+    attempts: int = 3,
 ) -> tuple[float, str]:
-    """Return (score 1-5, reason). Raises ValueError on malformed judge output."""
+    """Return (score 1-5, reason).
+
+    Judges occasionally answer in prose instead of JSON. We retry, then fall
+    back to reading a leading integer, which is what the prose form always
+    starts with.
+    """
     user = f"Question:\n{question}\n\nAnswer:\n{answer}"
-    completion = provider.complete(
-        model=model, system=JUDGE_SYSTEM, user=user, max_tokens=max_tokens
-    )
-    data = extract_json(completion.text)
-    score = float(data["score"])
-    if not 1.0 <= score <= 5.0:
-        raise ValueError(f"Judge returned out-of-range score: {score}")
-    return score, str(data.get("reason", ""))
+
+    for _ in range(attempts):
+        completion = provider.complete(
+            model=model, system=JUDGE_SYSTEM, user=user, max_tokens=max_tokens
+        )
+        try:
+            data = extract_json(completion.text)
+            score = float(data["score"])
+            reason = str(data.get("reason", ""))
+        except (ValueError, KeyError, TypeError):
+            score, reason = _parse_prose_score(completion.text)
+
+        if 1.0 <= score <= 5.0:
+            return score, reason
+
+    raise ValueError(f"Judge never returned a usable score: {completion.text[:200]!r}")
+
+
+def _parse_prose_score(text: str) -> tuple[float, str]:
+    """Read a leading 1-5 integer from prose, e.g. '4\\n\\nThe answer is...'."""
+    match = re.match(r"\s*([1-5])\b", text)
+    if not match:
+        return 0.0, ""
+    return float(match.group(1)), text[match.end() :].strip()

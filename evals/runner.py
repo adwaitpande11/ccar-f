@@ -63,7 +63,8 @@ def _estimate(args: argparse.Namespace, n_items: int, n_variants: int) -> tuple[
     assumed = pricing["assumed_output_tokens"]
     generation_calls = n_items * (args.baseline_runs + (n_variants - 1) * args.runs)
     claim_calls = n_items
-    coverage_calls = generation_calls
+    # Claim sets run to ~30-45 claims, judged in batches of 15.
+    coverage_calls = generation_calls * 3
     readability_calls = generation_calls
     total_calls = generation_calls + claim_calls + coverage_calls + readability_calls
 
