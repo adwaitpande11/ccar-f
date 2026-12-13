@@ -21,11 +21,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/checkout@v7
+
+      # Pages must be enabled once in repository settings. This action cannot
+      # do it: `enablement: true` requires a token other than GITHUB_TOKEN.
+      # Without this check the failure is a bare "Get Pages site failed ...
+      # Not Found", which does not say what to fix.
+      - name: Check Pages is enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+            echo "::error::GitHub Pages is not enabled for this repository."
+            echo "Enable it once: Settings -> Pages -> Source: GitHub Actions."
+            echo "Then re-run this workflow."
+            exit 1
+          fi
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           # Serve the repo root so the viewer can reach ../results/.
           path: .
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
